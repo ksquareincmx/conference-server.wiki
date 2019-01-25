@@ -115,6 +115,7 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 
 		# Project settings
 		export JWT_SECRET=___REPLACE_WITH_SECRET___
+		export FRONTEND_PORT=___REPLACE_WITH_FRONTEND_PORT___
 		export SERVER_PORT=8888
 		export LOG_LEVEL=debug
 
