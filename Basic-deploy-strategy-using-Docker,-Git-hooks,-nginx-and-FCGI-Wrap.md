@@ -23,6 +23,10 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 	sudo yum -y install docker-ce
 	sudo systemctl start docker
 	sudo systemctl enable docker
+	usermod -a -G docker ksquare
+	crontab -e
+		MAILTO=""
+		0 3 * * * /usr/bin/docker system prune -f
 	```
 
 4. Install `docker-compose`, you can install it following the instructions from their [latest release](https://github.com/docker/compose/releases/latest).
