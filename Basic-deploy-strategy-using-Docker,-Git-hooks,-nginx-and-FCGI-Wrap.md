@@ -41,6 +41,7 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 	```bash
 	sudo yum -y install nginx
 	sed -i -E "s/user .+;/user ksquare ksquare;/" /etc/nginx/nginx.conf
+	sudo chown -R ksquare:ksquare /var/lib/nginx
 	sudo nano /etc/nginx/conf.d/___REPLACE_WITH_DOMAIN___.conf
 		server {
 			listen 80;
