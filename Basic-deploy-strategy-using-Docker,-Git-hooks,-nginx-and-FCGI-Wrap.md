@@ -1,3 +1,5 @@
+# Basic deploy strategy using Docker, Git hooks, nginx and FCGI Wrap
+
 This is a basic strategy, intended to be used for a quick demonstration or when time constraints do not allow to implement a better strategy like Jenkins.
 
 The server where this strategy was implemented was running `CentOS 7.6`, some commands may require updated instructions for other Linux distributions.
@@ -97,10 +99,16 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 	cd ___REPLACE_WITH_PATH___
 	nano .git/hooks/post-merge
 		#!/usr/bin/env bash
-		/usr/local/bin/docker-compose down
-		git clean -fdX && git clean -fd
-		git reset --hard origin/master
-		/usr/local/bin/docker-compose up --build
+		touch ._builInProgress
+		while [ -f ._updateReceived ] ; do
+			/usr/local/bin/docker-compose down
+			git clean -fdX && git clean -fd
+			touch ._builInProgress
+			git fetch
+			git reset --hard origin/master
+			/usr/local/bin/docker-compose up --build
+		done
+		rm ._buildInProgress
 	chmod +x .git/hooks/post-merge
 	```
 
@@ -139,7 +147,10 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 		printf "\n================================================================================\n" >> $GIT_LOG
 		echo "Running \`git pull\` in $GIT_WORK_TREE on `date`..." | tee -a $GIT_LOG
 		echo "================================================================================" >> $GIT_LOG
-		git --git-dir=$GIT_DIR --work-tree=$GIT_WORK_TREE pull &>> $GIT_LOG &
+		touch "$GIT_WORK_TREE/._updateReceived"
+		if [ ! -f "$GIT_WORK_TREE/._builInProgress" ] ; then
+			git --git-dir=$GIT_DIR --work-tree=$GIT_WORK_TREE pull &>> $GIT_LOG &
+		fi
 	chmod +x /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/git-pull-___REPLACE_WITH_PROJECT_NAME___.sh
 	```
 
