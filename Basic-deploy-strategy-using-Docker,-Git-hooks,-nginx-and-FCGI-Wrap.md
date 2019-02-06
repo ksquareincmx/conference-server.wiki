@@ -117,7 +117,7 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 		echo "================================================================================" >> $LOG_FILE
 		cd "$WORKING_DIR"
 		touch ._updateReceived
-		if [ ! -f ._builInProgress ] ; then
+		if [ ! -f ._buildInProgress ] ; then
 			"$SCRIPTS_PATH/___REPLACE_WITH_PROJECT_NAME___-start-build.sh" &>> $LOG_FILE &
 		fi
 	chmod +x /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-receive-event.sh
@@ -128,11 +128,11 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 			exit 1;
 		fi
 
-		touch ._builInProgress
+		touch ._buildInProgress
 		while [ -f ._updateReceived ] ; do
 			/usr/local/bin/docker-compose down
 			git clean -fdX && git clean -fd
-			touch ._builInProgress
+			touch ._buildInProgress
 			git fetch
 			git reset --hard origin/master
 			/usr/local/bin/docker-compose up --build
