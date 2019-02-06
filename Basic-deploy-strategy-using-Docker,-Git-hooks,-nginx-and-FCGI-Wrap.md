@@ -23,8 +23,8 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 	sudo yum -y install docker-ce
 	sudo systemctl start docker
 	sudo systemctl enable docker
-	usermod -a -G docker ksquare
-	crontab -e
+	sudo usermod -a -G docker ksquare
+	sudo -i -u ksquare -- crontab -e
 		MAILTO=""
 		0 3 * * * /usr/bin/docker system prune -f
 	```
@@ -46,7 +46,7 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 8. Install nginx, you can install it with the following commands:
 	```bash
 	sudo yum -y install nginx
-	sed -i -E "s/user .+;/user ksquare ksquare;/" /etc/nginx/nginx.conf
+	sudo sed -i -E "s/user .+;/user ksquare ksquare;/" /etc/nginx/nginx.conf
 	sudo chown -R ksquare:ksquare /var/lib/nginx
 	sudo nano /etc/nginx/conf.d/___REPLACE_WITH_DOMAIN___.conf
 		server {
@@ -62,10 +62,10 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 				proxy_set_header X-Real-IP $remote_addr;
 			}
 
-			location ~ ^/___REPLACE_WITH_SECRET___/(.+\.sh)$ {
-				try_files $uri =404;
-				fastcgi_param DOCUMENT_ROOT   /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___;
-				fastcgi_param SCRIPT_FILENAME $1;
+			location ~ ^/___REPLACE_WITH_SECRET___(/.+\.sh)$ {
+				root /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___;
+				fastcgi_param SCRIPT_FILENAME $document_root$1;
+				fastcgi_param BASH_ENV /home/ksquare/.bashrc;
 				include fastcgi_params;
 				fastcgi_pass unix:/var/run/fcgiwrap.socket;
 			}
@@ -98,11 +98,36 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 	git clone git@github.com:ksquarelabsmx/conference-server.git
 	```
 
-12. Create a `post-merge` hook in the repository to trigger `docker-compose` whenever it updates the baster branch after a `pull` event.
+12. Update the `.bashrc` file from the `ksquare` user with the environment variables from `.env.example`
+
+13. Create the `FCGI Wrap` scripts that will run whenever GitHub triggers an `push` event.
 	```bash
-	cd ___REPLACE_WITH_PATH___
-	nano .git/hooks/post-merge
+	nano /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-receive-event.sh
 		#!/usr/bin/env bash
+
+		# Repository location
+		WORKING_DIR=___REPLACE_WITH_PATH___
+		LOG_FILE=/home/ksquare/logs/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-receive-event.log
+		SCRIPTS_PATH=$(pwd)
+
+		# FastCGI output
+		printf "Content-Type: text/plain\r\n\r\n"
+		printf "\n================================================================================\n" >> $LOG_FILE
+		echo "Receive \`push\` event from GitHub on `date`..." | tee -a $LOG_FILE
+		echo "================================================================================" >> $LOG_FILE
+		cd "$WORKING_DIR"
+		touch ._updateReceived
+		if [ ! -f ._builInProgress ] ; then
+			"$SCRIPTS_PATH/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-start-build.sh" &>> $LOG_FILE &
+		fi
+	chmod +x /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-receive-event.sh
+	nano /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-start-build.sh
+		#!/usr/bin/env bash
+		if [ ! -d .git ] ; then
+			echo "ERROR: This script should not be called directly." >&2
+			exit 1;
+		fi
+
 		touch ._builInProgress
 		while [ -f ._updateReceived ] ; do
 			/usr/local/bin/docker-compose down
@@ -113,54 +138,12 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 			/usr/local/bin/docker-compose up --build
 		done
 		rm ._buildInProgress
-	chmod +x .git/hooks/post-merge
-	```
-
-13. Create the `FCGI Wrap` script that will run `git pull` whenever GitHub triggers an `push` event.
-	```bash
-	nano /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/git-pull-___REPLACE_WITH_PROJECT_NAME___.sh
-		#!/usr/bin/env bash
-
-		# Repository location
-		export GIT_WORK_TREE=___REPLACE_WITH_PATH___
-		export GIT_DIR=$GIT_WORK_TREE/.git
-		export GIT_LOG=/home/ksquare/logs/___REPLACE_WITH_DOMAIN___/git-pull-___REPLACE_WITH_PROJECT_NAME___.log
-
-		# Project settings
-		export JWT_SECRET=___REPLACE_WITH_SECRET___
-		export FRONTEND_PORT=___REPLACE_WITH_FRONTEND_PORT___
-		export SERVER_PORT=8888
-		export LOG_LEVEL=debug
-
-		export URLS_PROTOCOL=http
-		export URLS_URL=localhost
-		export URLS_PORT=8888
-		export URLS_API_ROOT=/api/v1
-
-		export DB_HOST=localhost
-		export DB_NAME=conference-booking
-		export DB_USER=conference-booking
-		export DB_PASSWORD=___REPLACE_WITH_SECRET___
-
-		export EMAIL_FROM_ADDRESS="___REPLACE_WITH_PROJECT_NAME___ <___REPLACE_WITH_PROJECT_NAME___@labs.ksquareinc.com>"
-		export EMAIL_API_KEY=___REPLACE_WITH_MAILGUN_API_KEY___
-		export EMAIL_DOMAIN=___REPLACE_WITH_MAILGUN_DOMAIN___
-
-		# FastCGI output
-		printf "Content-Type: text/plain\r\n\r\n"
-		printf "\n================================================================================\n" >> $GIT_LOG
-		echo "Running \`git pull\` in $GIT_WORK_TREE on `date`..." | tee -a $GIT_LOG
-		echo "================================================================================" >> $GIT_LOG
-		touch "$GIT_WORK_TREE/._updateReceived"
-		if [ ! -f "$GIT_WORK_TREE/._builInProgress" ] ; then
-			git --git-dir=$GIT_DIR --work-tree=$GIT_WORK_TREE pull &>> $GIT_LOG &
-		fi
-	chmod +x /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/git-pull-___REPLACE_WITH_PROJECT_NAME___.sh
+	chmod +x /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-start-build.sh
 	```
 
 14. Create a [Webhook](/ksquarelabsmx/conference-server/settings/hooks) that triggers "Just the `push` event", use the following template for the URL:
 	```
-	http://___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_SECRET_FROM_NGINX_CONF___/git-pull-___REPLACE_WITH_PROJECT_NAME___.sh
+	http://___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_SECRET_FROM_NGINX_CONF___/___REPLACE_WITH_PROJECT_NAME___-receive-event.sh
 	```
 
-15. Merge a test PR and check if there were errors in `/home/ksquare/logs/___REPLACE_WITH_DOMAIN___/git-pull-___REPLACE_WITH_PROJECT_NAME___.log`.
+15. Merge a test PR and check if there were errors in `/home/ksquare/logs/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-receive-event.log`.
