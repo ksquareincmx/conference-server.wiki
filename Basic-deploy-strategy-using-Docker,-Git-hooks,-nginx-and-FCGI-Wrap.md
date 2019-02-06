@@ -118,7 +118,7 @@ The server where this strategy was implemented was running `CentOS 7.6`, some co
 		cd "$WORKING_DIR"
 		touch ._updateReceived
 		if [ ! -f ._builInProgress ] ; then
-			"$SCRIPTS_PATH/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-start-build.sh" &>> $LOG_FILE &
+			"$SCRIPTS_PATH/___REPLACE_WITH_PROJECT_NAME___-start-build.sh" &>> $LOG_FILE &
 		fi
 	chmod +x /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-receive-event.sh
 	nano /home/ksquare/scripts/___REPLACE_WITH_DOMAIN___/___REPLACE_WITH_PROJECT_NAME___-start-build.sh
